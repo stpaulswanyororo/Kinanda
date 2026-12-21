@@ -213,7 +213,6 @@ textarea{min-height:90px}
     </div>
     <div class="card"><h3>Options</h3>
       <label class="row"><input type="checkbox" id="oNames"> Show note names inside notes</label><br>
-      <label class="row"><input type="checkbox" id="oUnlock"> Unlock all lessons</label><br>
       <label class="f">Listening sensitivity (lower = hears softer notes, but more mistakes in a noisy room)</label>
       <input type="range" id="oSens" min="6" max="20" step="1" style="width:100%"><span id="oSensTxt" class="okc"></span>
       <div class="row" style="margin-top:14px"><button class="btn ghost" id="oReset" style="color:var(--bad)">Reset progress</button></div>
@@ -233,7 +232,13 @@ textarea{min-height:90px}
 
 <!-- INTRO -->
 <div class="overlay" id="intro"><div class="modal">
-  <h2 id="iTitle"></h2><p id="iTip" style="color:var(--mut);line-height:1.5"></p>
+  <div id="iLevel" style="color:var(--gold);font-size:13px;margin-bottom:4px"></div>
+  <h2 id="iTitle"></h2>
+  <div style="text-align:left;margin:12px 0">
+    <div style="background:var(--card);border-radius:12px;padding:10px 14px;margin-bottom:8px"><b style="color:var(--gold)">What we're training</b><div id="iLearn" style="margin-top:2px"></div></div>
+    <div style="background:var(--card);border-radius:12px;padding:10px 14px"><b style="color:var(--ok)">Goal for this lesson</b><div id="iGoal" style="margin-top:2px"></div></div>
+  </div>
+  <p id="iTip" style="color:var(--mut);line-height:1.5;text-align:left"></p>
   <div id="iMic" class="err"></div>
   <div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="iGo">Let's go</button></div>
 </div></div>
@@ -352,8 +357,40 @@ const COURSE=[
   {id:'7.4',title:'G major scale',tip:'Same fingering as C, but every F becomes F#.',tempo:80,rh:'G3:1 q A3:2 q B3:3 q C4:1 q | D4:2 q E4:3 q F#4:4 q G4:5 q | G4:5 q F#4:4 q E4:3 q D4:2 q | C4:1 q B3:3 q A3:2 q G3:1 q'},
  ]},
 ];
+// What each lesson trains, and what you should be able to do when it is done
+const GOALS={
+ '1.1':['Where middle C is, and using your right thumb (finger 1).','Find middle C instantly on any piano.'],
+ '1.2':['Your first three notes, C D E, with fingers 1 2 3.','Play C–D–E up and down without looking at your hand.'],
+ '1.3':['The steady beat — the heartbeat of all music.','Clap exactly together with the clicks for 3 bars.'],
+ '1.4':['The five-finger position: one finger on each key from C to G.','Play C up to G and back smoothly, one finger per key.'],
+ '2.1':['Note lengths: quarter (1 beat), half (2) and whole (4).','Hold every note for its full count.'],
+ '2.2':['Your first real tune, including quicker eighth notes.','Play Hot Cross Buns with even eighth notes.'],
+ '2.3':['Rests — beats where you stay silent but keep counting.','Keep the count going through the silences.'],
+ '2.4':['A complete melody using five notes.','Play Mary Had a Little Lamb from start to end without stopping.'],
+ '2.5':['Dotted rhythms (long–short) inside a famous melody.','Play Ode to Joy smoothly and in time.'],
+ '3.1':['Reading the bass clef and the left-hand little finger (5).','Find bass C with your left hand straight away.'],
+ '3.2':['The left-hand five-finger position.','Play C up to G and back with your left hand.'],
+ '3.3':['Playing a tune with the left hand alone.','Make the left hand as smooth as the right.'],
+ '4.1':['Holding a note in one hand while the other hand moves.','Keep the left-hand C held while the right hand walks up.'],
+ '4.2':['Both hands moving together, one octave apart.','Play both hands together with matching rhythm.'],
+ '4.3':['Hand independence: a steady left-hand beat under a right-hand tune.','Keep the left hand going without stopping while the right hand plays the tune.'],
+ '4.4':['Melody in the right hand with bass notes in the left.','Play Ode to Joy with both hands.'],
+ '4.5':['Eighth-note rhythms: counting "1-and 2-and".','Clap eighth notes evenly, mixed with quarter notes.'],
+ '5.1':['Your first chord: three notes pressed at once.','Press C–E–G exactly together, cleanly.'],
+ '5.2':['The three main hymn chords: C, F and G (I–IV–V).','Change between the chords smoothly without stopping.'],
+ '5.3':['Accompanying a melody with a bass note.','Play the tune and the bass notes together in time.'],
+ '5.4':['Chords in the left hand under a melody.','Play left-hand chords while the right hand holds the tune.'],
+ '6.1':['Four-part hymn playing (SATB), like a choir: two voices in each hand.','Play a four-part hymn phrase with both hands, ending in "Amen".'],
+ '6.2':['Three-beat time (3/4), used by many Mass songs.','Feel and clap "ONE two three" steadily.'],
+ '6.3':['A new key, G major, with its F sharp.','Play a hymn cadence in G with both hands.'],
+ '7.1':['The C major scale and the thumb-under move (right hand).','Play the C scale up and down with correct fingering.'],
+ '7.2':['The C major scale in the left hand (finger 3 crosses over).','Play the C scale up and down with your left hand.'],
+ '7.3':['Scales with both hands together.','Play the C scale hands together without stopping.'],
+ '7.4':['The G major scale (every F becomes F#).','Play the G scale with correct fingering.'],
+};
+const COURSE_GOAL='Course goal: read music in both clefs, keep steady time, play chords and scales, and accompany Mass hymns in four parts with both hands.';
 const ALL=COURSE.flatMap((lv,li)=>lv.lessons.map(l=>({...l,level:li})));
-function lessonUnlocked(i){if(S.settings.unlockAll||i===0)return true;return (S.stars[ALL[i-1].id]||0)>0}
+function lessonUnlocked(i){return true} // every lesson is open; stars only track progress
 function nextLessonIndex(){for(let i=0;i<ALL.length;i++)if(!(S.stars[ALL[i].id]>0))return i;return ALL.length-1}
 
 // =====================================================================
@@ -513,7 +550,7 @@ window.addEventListener('keydown',ev=>{
   if(k===' '&&cur.song){ev.preventDefault();clapTap();return}
   if(k in KEYMAP)virtualNote(12*(kbOctave+1)+KEYMAP[k]);
 });
-function clapTap(){const c=ensureCtx();emit('onset',c.currentTime);emit('tapclap',c.currentTime)}
+function clapTap(){padFlash=performance.now();const c=ensureCtx();emit('onset',c.currentTime);emit('tapclap',c.currentTime)}
 
 // =====================================================================
 //  CHORD NAMES (free play)
@@ -552,6 +589,7 @@ function renderHome(){
 document.getElementById('tContinue').onclick=()=>openLesson(ALL[nextLessonIndex()]);
 function renderCourse(){
   const el=document.getElementById('courseList');el.innerHTML='';
+  const cg=document.createElement('div');cg.className='card';cg.style.cssText='max-width:640px;margin:0 auto 18px';cg.innerHTML='<b style="color:var(--gold)">Where this course takes you</b><p style="margin:6px 0 0"></p>';cg.querySelector('p').textContent=COURSE_GOAL+' Every lesson is open — follow the order, or jump to whatever you want to practise.';el.appendChild(cg);
   COURSE.forEach((lv)=>{
     const d=document.createElement('div');d.className='level';
     d.innerHTML=`<h3>${lv.title}</h3><div class="sub">${lv.sub}</div><div class="lessons"></div>`;
@@ -587,7 +625,10 @@ function openLesson(l){
   document.getElementById('lTitle').textContent=(l.id?l.id+' · ':'')+l.title;
   go('lesson');resetRun();resize();
   document.getElementById('iTitle').textContent=l.title;
-  document.getElementById('iTip').textContent=l.tip||'';
+  const G=GOALS[l.id]||['Practising your own song: '+l.title+'.','Play it all the way through, first in Learn mode, then in time.'];
+  document.getElementById('iLearn').textContent=G[0];document.getElementById('iGoal').textContent=G[1];
+  document.getElementById('iLevel').textContent=l.level!=null?COURSE[l.level].title:'My songs';
+  document.getElementById('iTip').textContent=(l.tip||'')+(cur.song.rhythm?' No special key is needed: clap, tap the pad at the bottom of the screen, or press ANY piano key. Only the timing counts.':'');
   document.getElementById('iMic').textContent='';
   document.getElementById('intro').classList.add('on');
   tryMic().then(err=>{document.getElementById('iMic').textContent=err;});
@@ -644,7 +685,7 @@ const HARM_GAPS=[12,19,24,28];
 function onAudioEvent(type,d){
   if(!cur.running||cur.demo||document.getElementById('lesson').classList.contains('on')===false)return;
   const rhythm=cur.song.rhythm;
-  if(type==='onset'&&rhythm){handleHit(-1,d);return}
+  if(type==='onset'&&rhythm){padFlash=performance.now();handleHit(-1,d);return}
   if(type!=='note'||rhythm)return;
   const m=d.midi,t=d.t;
   if(cur.mode==='wait'){
@@ -824,6 +865,7 @@ function draw(){
       if(isCur){g.fillStyle='rgba(242,193,78,.55)';g.beginPath();g.ellipse(x,y,hs*2.2,hs*1.8,0,0,7);g.fill()}
       drawHead(x,y,e.dur,hs,col,n.clap);
       if(n.acc){g.fillStyle=col;g.font=`bold ${hs*2.6}px serif`;g.textAlign='right';g.fillText(n.acc>0?'♯':'♭',x-hs*1.6,y+hs*0.9);g.textAlign='left'}
+      if(n.clap&&rhythm){const bb=e.beat%bpb,cnt=Math.abs(bb-Math.round(bb))<0.01?String(Math.round(bb)+1):'&';g.fillStyle='#33405c';g.font=`bold ${hs*2.2}px system-ui`;g.textAlign='center';g.fillText(cnt,x,y-hs*5);g.textAlign='left'}
       if(S.settings.showNames&&!n.clap){g.fillStyle=(e.dur>=2)?col:'#fff';g.font=`bold ${hs*1.25}px system-ui`;g.textAlign='center';g.textBaseline='middle';g.fillText(NAMES[n.midi%12].replace('#','♯'),x,y+0.5);g.textAlign='left';g.textBaseline='alphabetic'}
       if(n.finger){g.fillStyle='#33405c';g.font=`${hs*1.5}px system-ui`;g.textAlign='center';g.fillText(n.finger,x,e.hand==='L'?y+hs*3.4:y-hs*2.3);g.textAlign='left'}
     }
@@ -844,7 +886,18 @@ function draw(){
   for(const f of cur.feedback){const a=1-(pn-f.at)/900;g.globalAlpha=a;g.fillStyle=f.col;g.font='bold 16px system-ui';g.textAlign='center';
     g.fillText(f.txt.toUpperCase(),playX,staffTop-6-(1-a)*20);g.textAlign='left';g.globalAlpha=1}
   // keyboard
-  drawKeyboard(g,0,H-kbH,W,kbH,kbRange(),targetKeys(),true);
+  if(rhythm){kbHit.length=0;drawTapPad(0,H-kbH,W,kbH)}else drawKeyboard(g,0,H-kbH,W,kbH,kbRange(),targetKeys(),true);
+}
+// rhythm lessons: a big pad instead of the keyboard — any clap, tap or piano key counts
+let padFlash=0;
+function drawTapPad(x0,y0,w,h){
+  const pn=performance.now(),on=pn-padFlash<150;
+  g.fillStyle=on?'#f2c14e':'#16264a';g.fillRect(x0,y0,w,h);
+  g.strokeStyle='#f2c14e';g.lineWidth=3;g.strokeRect(x0+8,y0+8,w-16,h-16);
+  g.fillStyle=on?'#1a1300':'#f4f1e8';g.textAlign='center';g.textBaseline='middle';
+  g.font=`bold ${Math.min(26,w/16)}px system-ui`;g.fillText('👏  TAP HERE  ·  CLAP  ·  OR PLAY ANY KEY',x0+w/2,y0+h/2-12);
+  g.font=`${Math.min(16,w/28)}px system-ui`;g.fillStyle=on?'#1a1300':'#a9b6d3';g.fillText('Only the timing counts — follow the clicks and the numbers 1 2 3 4',x0+w/2,y0+h/2+18);
+  g.textAlign='left';g.textBaseline='alphabetic';
 }
 function targetKeys(){
   A.expect=new Set(cur.steps.slice(Math.max(0,cur.stepIdx-1),cur.stepIdx+3).flatMap(st=>st.notes.map(n=>n.midi)));
@@ -945,7 +998,6 @@ fpCv.addEventListener('pointerdown',ev=>{
 // =====================================================================
 function renderSetup(){
   document.getElementById('oNames').checked=S.settings.showNames;
-  document.getElementById('oUnlock').checked=S.settings.unlockAll;
   document.getElementById('oSens').value=S.settings.sens;
   document.getElementById('oSensTxt').textContent=S.settings.sens+' dB';
   document.getElementById('cLatInfo').textContent='Current delay: '+Math.round(S.settings.latency*1000)+' ms';
@@ -975,7 +1027,6 @@ document.getElementById('cLat').onclick=async()=>{
   },(N+4)*sp*1000+1800);
 };
 document.getElementById('oNames').onchange=e=>{S.settings.showNames=e.target.checked;save()};
-document.getElementById('oUnlock').onchange=e=>{S.settings.unlockAll=e.target.checked;save()};
 document.getElementById('oSens').oninput=e=>{S.settings.sens=+e.target.value;document.getElementById('oSensTxt').textContent=S.settings.sens+' dB';save()};
 document.getElementById('oReset').onclick=()=>{if(confirm('Reset all lesson stars?')){S.stars={};save();renderSetup()}};
 
